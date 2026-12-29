@@ -19,6 +19,14 @@
   margin-bottom: 8px;
 }
 
+.setting {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
 .test {
   display: flex;
   flex-direction: column;
@@ -105,6 +113,10 @@
   color: var(--text-h);
   background: var(--social-bg);
   border-color: var(--border);
+}
+
+.test-toggle {
+  align-self: center;
 }
 
 .tag-list {

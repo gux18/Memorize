@@ -1,16 +1,28 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
+
+const ITEMS_STORAGE_KEY = 'memorize-items'
 
 function App() {
   const [questionValue, setQuestionValue] = useState('')
   const [answerValue, setAnswerValue] = useState('')
-  const [items, setItems] = useState([])
+  const [items, setItems] = useState(() => {
+    const savedItems = window.localStorage.getItem(ITEMS_STORAGE_KEY)
+    return savedItems ? JSON.parse(savedItems) : []
+  })
   const [isStarted, setIsStarted] = useState(false)
+  const [testItems, setTestItems] = useState([])
   const [testIndex, setTestIndex] = useState(0)
   const [userAnswer, setUserAnswer] = useState('')
   const [isSubmitted, setIsSubmitted] = useState(false)
-  const nextItemId = useRef(0)
+  const nextItemId = useRef(
+    items.reduce((nextId, item) => Math.max(nextId, item.id + 1), 0),
+  )
   const uploadInputRef = useRef(null)
+
+  useEffect(() => {
+    window.localStorage.setItem(ITEMS_STORAGE_KEY, JSON.stringify(items))
+  }, [items])
 
   function handleAdd(event) {
     event.preventDefault()
@@ -29,6 +41,23 @@ function App() {
     setItems((currentItems) =>
       currentItems.filter((item) => item.id !== itemId),
     )
+  }
+
+  function handleClear() {
+    if (isStarted) return
+    setItems([])
+  }
+
+  function handleCreateWithAI() {
+    const prompt = [
+      '암기 학습용 문제와 답을 20개 만들어줘. 주제: [원하는 주제를 입력하세요]',
+      '결과는 아래 형식의 JSON 배열만 출력해줘. 설명이나 마크다운은 포함하지 마.',
+      '[{"question":"질문","answer":"답"}]',
+      '각 항목은 question과 answer 문자열을 포함해야 해.',
+    ].join('\n')
+    const url = new URL('https://chatgpt.com/')
+    url.searchParams.set('q', prompt)
+    window.open(url.toString(), '_blank', 'noopener,noreferrer')
   }
 
   function handleDownload() {
@@ -80,6 +109,7 @@ function App() {
       }))
 
       setItems(uploadedItems)
+      setTestItems([])
       setTestIndex(0)
       setUserAnswer('')
       setIsSubmitted(false)
@@ -95,6 +125,16 @@ function App() {
 
   function handleStart() {
     if (!items.length) return
+    const shuffledItems = [...items]
+    for (let index = shuffledItems.length - 1; index > 0; index -= 1) {
+      const randomIndex = Math.floor(Math.random() * (index + 1))
+      ;[shuffledItems[index], shuffledItems[randomIndex]] = [
+        shuffledItems[randomIndex],
+        shuffledItems[index],
+      ]
+    }
+
+    setTestItems(shuffledItems)
     setTestIndex(0)
     setUserAnswer('')
     setIsSubmitted(false)
@@ -104,6 +144,7 @@ function App() {
   function handleToggleTest() {
     if (isStarted) {
       setIsStarted(false)
+      setTestItems([])
       setTestIndex(0)
       setUserAnswer('')
       setIsSubmitted(false)
@@ -120,7 +161,7 @@ function App() {
   }
 
   function handleNext() {
-    if (testIndex >= items.length - 1) return
+    if (testIndex >= testItems.length - 1) return
     setTestIndex((currentIndex) => currentIndex + 1)
     setUserAnswer('')
     setIsSubmitted(false)
@@ -128,7 +169,7 @@ function App() {
 
   return (
     <main className="app-container">
-      <h1>ddd</h1>
+      <h1>암기</h1>
 
       {!isStarted && (
         <div className="setting">
@@ -183,8 +224,27 @@ function App() {
               >
                 다운로드
               </button>
+
             </div>
-          </form>
+            <div className='button-group'>
+              <button
+                type="button"
+                className="counter secondary"
+                onClick={handleClear}
+                disabled={!items.length || isStarted}
+              >
+                초기화
+              </button>
+              <button
+                type="button"
+                className="counter secondary"
+                onClick={handleCreateWithAI}
+                disabled={isStarted}
+              >
+                AI로 리스트 만들기
+              </button>
+            </div>
+          </form> 
 
           <ul className="tag-list">
             {items.map((item) => (
@@ -206,9 +266,9 @@ function App() {
 
       {isStarted && (
         <div className="test">
-          {items[testIndex] ? (
+          {testItems[testIndex] ? (
             <>
-              <p>Q. {items[testIndex].question}</p>
+              <p>Q. {testItems[testIndex].question}</p>
 
               {!isSubmitted ? (
                 <form className="test-form" onSubmit={handleSubmit}>
@@ -230,8 +290,8 @@ function App() {
               ) : (
                 <>
                   <p>A. {userAnswer.trim()}</p>
-                  <p>정답: {items[testIndex].answer}</p>
-                  {testIndex < items.length - 1 && (
+                  <p>정답: {testItems[testIndex].answer}</p>
+                  {testIndex < testItems.length - 1 && (
                     <button type="button" className="counter" onClick={handleNext}>
                       다음 문제
                     </button>
@@ -246,11 +306,11 @@ function App() {
       )}
       <button
         type="button"
-        className="counter"
+        className="counter test-toggle"
         onClick={handleToggleTest}
         disabled={!isStarted && !items.length}
       >
-        {isStarted ? '끝내기' : '시작'}
+        {isStarted ? '테스트 끝내기' : '테스트 시작'}
       </button>
     </main>
   )
